@@ -39,7 +39,7 @@ class FHIClassifier(nn.Module):
                     nn.ReLU(),
                     nn.Linear(out_width, out_width),
                 ),
-                aggr="max",
+                aggr="mean",
             )
             for in_width, out_width in zip(widths[:-1], widths[1:])
         )

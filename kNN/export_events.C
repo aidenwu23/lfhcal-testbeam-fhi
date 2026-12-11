@@ -23,12 +23,16 @@ R__LOAD_LIBRARY(libedm4hep)
 #endif
 
 void export_events(const char* input_file, const char* output_file) {
+  constexpr double keV_to_GeV = 1e-6;
+  // Use 0.1 MIP for a 4 mm scintillator layer with a most probable loss of 160 keV/mm.
+  constexpr float MIP_threshold = 0.1 * (160 * 4) * keV_to_GeV;
+
   podio::ROOTReader reader;
   reader.openFile(input_file);
   const auto event_count = reader.getEntries("events");
   if (event_count == 0) throw std::runtime_error("No events in the input ROOT file");
 
-  TFile output(output_file, "CREATE");
+  TFile output(output_file, "RECREATE");
   if (output.IsZombie()) throw std::runtime_error("Could not create the output ROOT file");
 
   Long64_t entry = 0;
@@ -60,6 +64,7 @@ void export_events(const char* input_file, const char* output_file) {
     hit_layer.clear();
     hit_energy.clear();
     for (const auto& hit : hits) {
+      if (hit.getEnergy() < MIP_threshold) continue;
       const auto position = hit.getPosition();
       hit_x.push_back(position.x);
       hit_y.push_back(position.y);

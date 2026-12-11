@@ -20,9 +20,6 @@ HIT_BRANCHES = ("hit_x", "hit_y", "hit_z", "hit_layer", "hit_energy")
 
 
 def build_graphs(input_file, output_dir):
-    if output_dir.exists():
-        raise FileExistsError(f"Output directory already exists: {output_dir}")
-
     # Read the hit arrays and FHI labels from the event export.
     with uproot.open(input_file, handler=MemmapSource) as source:
         source_file = str(source["source_file"])
@@ -91,7 +88,11 @@ def build_graphs(input_file, output_dir):
                 source_file=source_file,
                 k=K,
             )
-        staged.rename(output_dir)
+        if output_dir.exists():
+            for split_file in staged.iterdir():
+                split_file.replace(output_dir / split_file.name)
+        else:
+            staged.rename(output_dir)
 
     print(f"Saved {n_graphs:,} graphs to {output_dir}")
     print("Train / validation / test: " + " / ".join(f"{count:,}" for count in np.diff(split_offsets)))
