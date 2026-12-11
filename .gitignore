@@ -1,0 +1,15 @@
+/data/*
+!/data/.gitignore
+/plots/
+/kNN/datasets/*
+!/kNN/datasets/.gitignore
+/kNN/checkpoints/*
+!/kNN/checkpoints/.gitignore
+
+__pycache__/
+*.pyc
+/.venv/
+
+/.vscode/
+
+/calibrations/
