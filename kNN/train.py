@@ -58,7 +58,6 @@ class FHIClassifier(nn.Module):
 
 
 def load_graphs(cache_file, device, shuffle=False):
-
     # Read the packed graphs for one dataset.
     with np.load(cache_file, allow_pickle=False) as cache:
         if "train" in cache:
@@ -98,12 +97,12 @@ def train_epoch(model, loader, optimizer, device):
         loss = F.cross_entropy(model(batch), batch.y)
         loss.backward()
         optimizer.step()
-        loss_sum += loss.detach() * batch.num_graphs
+        loss_sum += loss.detach() * batch.y.numel()
     return loss_sum.item() / len(loader.dataset)
 
 
 @torch.inference_mode()
-def evaluate(model, loader, device):
+def score_batches(model, loader, device):
     model.eval()
     loss_sum = torch.zeros((), device=device)
     layer_errors = []
@@ -124,7 +123,7 @@ def evaluate(model, loader, device):
 
 def train(train_file, val_file, checkpoint, smoke):
     if train_file.samefile(val_file):
-        raise ValueError("Training and validation require separate graph files")
+        raise ValueError("Training and validation require separate dataset files")
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for training. Run in the ml environment.")
 
@@ -146,7 +145,7 @@ def train(train_file, val_file, checkpoint, smoke):
         train_loss = train_epoch(model, train_loader, optimizer, device)
 
         # Score the validation events with the updated model.
-        val_loss, val_errors = evaluate(model, val_loader, device)
+        val_loss, val_errors = score_batches(model, val_loader, device)
         val_accuracy = (val_errors == 0).mean()
         val_mae = val_errors.mean()
         if not (isfinite(train_loss) and isfinite(val_loss)):

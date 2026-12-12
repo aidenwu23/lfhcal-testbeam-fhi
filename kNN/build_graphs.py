@@ -1,47 +1,31 @@
 r"""Build six-neighbor graphs and write a 60/20/20 event split.
 
 python kNN/build_graphs.py \
-  kNN/datasets/hits_4GeV.root \
+  data/hits_4GeV.root \
   kNN/datasets/4GeV
 """
 
 import argparse
+import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import awkward as ak
 import numpy as np
-import uproot
-from uproot.source.file import MemmapSource
+
+# Make shared preprocessing available when running this file directly.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.split_events import HIT_BRANCHES, SPLIT_NAMES, split_events, stage_splits
 
 
 K = 6
-HIT_BRANCHES = ("hit_x", "hit_y", "hit_z", "hit_layer", "hit_energy")
 
 
 def build_graphs(input_file, output_dir):
-    # Read the hit arrays and FHI labels from the event export.
-    with uproot.open(input_file, handler=MemmapSource) as source:
-        source_file = str(source["source_file"])
-        events = source["events"].arrays(["entry", "fhi_layer", *HIT_BRANCHES])
-
-    # Keep events with a valid FHI label and enough hits for six neighbors.
-    labels = ak.to_numpy(events.fhi_layer)
-    counts = ak.to_numpy(ak.num(events.hit_x))
-    labeled = (0 <= labels) & (labels < 60)
-    eligible = labeled & (counts > K)
-    event_indices = np.flatnonzero(eligible)
-    n_graphs = len(event_indices)
-    if n_graphs < 4:
-        raise ValueError("At least four events with valid FHI labels and seven or more hits are needed")
-
-    # Shuffle eligible events into training, validation, and test order.
-    order = np.random.default_rng(23).permutation(event_indices)
-    events = events[order]
-    split_offsets = (0, round(0.6 * n_graphs), round(0.8 * n_graphs), n_graphs)
+    source_file, events, counts, split_offsets = split_events(input_file, min_hits=K + 1)
 
     # Pack node features and physical positions in event order.
-    counts = counts[order]
     node_offsets = np.concatenate(([0], np.cumsum(counts, dtype=np.int64)))
     hit_x, hit_y, hit_z, hit_layer, hit_energy = (
         ak.to_numpy(ak.flatten(events[branch])) for branch in HIT_BRANCHES
@@ -69,35 +53,25 @@ def build_graphs(input_file, output_dir):
             edge_index[0, edges] = neighbors.ravel()
             edge_index[1, edges] = np.repeat(receivers, K)
 
-    names = ("train", "val", "test")
+    labels = ak.to_numpy(events.fhi_layer).astype(np.int64)
     entries = ak.to_numpy(events.entry)
-    with TemporaryDirectory(dir=output_dir.parent) as directory:
-        staged = Path(directory) / "splits"
-        staged.mkdir()
-
+    with stage_splits(output_dir) as staged:
         # Loop over splits and save each file with its own node offsets.
-        for name, first, last in zip(names, split_offsets[:-1], split_offsets[1:]):
+        for name, first, last in zip(SPLIT_NAMES, split_offsets[:-1], split_offsets[1:]):
             start, stop = node_offsets[first], node_offsets[last]
             np.savez(
                 staged / f"{name}.npz",
                 x=x[start:stop],
                 edge_index=edge_index[:, K * start:K * stop],
                 node_offsets=node_offsets[first:last + 1] - start,
-                y=labels[order[first:last]].astype(np.int64),
+                y=labels[first:last],
                 entry=entries[first:last],
                 source_file=source_file,
                 k=K,
             )
-        if output_dir.exists():
-            for split_file in staged.iterdir():
-                split_file.replace(output_dir / split_file.name)
-        else:
-            staged.rename(output_dir)
 
-    print(f"Saved {n_graphs:,} graphs to {output_dir}")
+    print(f"Saved {len(events):,} graphs to {output_dir}")
     print("Train / validation / test: " + " / ".join(f"{count:,}" for count in np.diff(split_offsets)))
-    print(f"Skipped {(~labeled).sum():,} events without a valid FHI label")
-    print(f"Among labeled events, {(labeled & ~eligible).sum():,} had fewer than seven hits")
 
 
 if __name__ == "__main__":

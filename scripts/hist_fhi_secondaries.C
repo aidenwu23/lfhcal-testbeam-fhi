@@ -1,5 +1,5 @@
 /*
-root -l -b -q 'macros/hist_fhi_secondaries.C("data/pi-_4GeV_lfhcal_2026_opt2.edm4hep.root")'
+root -l -b -q 'scripts/hist_fhi_secondaries.C("data/pi-_4GeV_lfhcal_2026_opt2.edm4hep.root")'
 */
 
 #include "fhi_selection.h"

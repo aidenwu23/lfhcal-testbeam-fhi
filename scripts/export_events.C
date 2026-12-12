@@ -1,8 +1,8 @@
 /*
-root -l -b -q 'kNN/export_events.C("data/pi-_4GeV_lfhcal_2026_opt2.edm4hep.root", "kNN/datasets/hits_4GeV.root")'
+root -l -b -q 'scripts/export_events.C("data/pi-_4GeV_lfhcal_2026_opt2.edm4hep.root", "data/hits_4GeV.root")'
 */
 
-#include "../macros/fhi_selection.h"
+#include "fhi_selection.h"
 
 #include <TFile.h>
 #include <TObjString.h>

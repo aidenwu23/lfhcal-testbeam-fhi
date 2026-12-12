@@ -10,7 +10,10 @@ from pathlib import Path
 
 import torch
 
-from train import FHIClassifier, evaluate, load_graphs
+if __package__:
+    from .train import FHIClassifier, load_graphs, score_batches
+else:
+    from train import FHIClassifier, load_graphs, score_batches
 
 
 def evaluate_checkpoint(test_file, checkpoint):
@@ -22,7 +25,7 @@ def evaluate_checkpoint(test_file, checkpoint):
     loader = load_graphs(test_file, device)
     model = FHIClassifier().to(device)
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
-    loss, absolute_layer_errors = evaluate(model, loader, device)
+    loss, absolute_layer_errors = score_batches(model, loader, device)
     exact_layer_accuracy = (absolute_layer_errors == 0).mean()
     mean_absolute_error = absolute_layer_errors.mean()
     print(
