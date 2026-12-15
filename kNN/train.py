@@ -102,7 +102,7 @@ def train_epoch(model, loader, optimizer, device):
 
 
 @torch.inference_mode()
-def score_batches(model, loader, device):
+def score_batches(model, loader, device, *, signed=False):
     model.eval()
     loss_sum = torch.zeros((), device=device)
     layer_errors = []
@@ -113,11 +113,11 @@ def score_batches(model, loader, device):
         logits = model(batch)
         loss_sum += F.cross_entropy(logits, batch.y, reduction="sum")
 
-        # Record each event's absolute layer error.
+        # Record each event's reconstructed layer minus its truth layer.
         predicted_layers = logits.argmax(dim=1)
         true_layers = batch.y
-        absolute_layer_errors = (predicted_layers - true_layers).abs()
-        layer_errors.append(absolute_layer_errors)
+        difference = predicted_layers - true_layers
+        layer_errors.append(difference if signed else difference.abs())
     return loss_sum.item() / len(loader.dataset), torch.cat(layer_errors).cpu().numpy()
 
 

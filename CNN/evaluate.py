@@ -6,6 +6,7 @@ python CNN/evaluate.py \
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 import torch
@@ -14,6 +15,9 @@ if __package__:
     from .train import FHIConvClassifier, load_profiles, score_batches
 else:
     from train import FHIConvClassifier, load_profiles, score_batches
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.evaluation import report_results
 
 
 def evaluate_checkpoint(test_file, checkpoint):
@@ -27,22 +31,8 @@ def evaluate_checkpoint(test_file, checkpoint):
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
 
     # Score the held-out events and report the overall metrics.
-    loss, absolute_layer_errors = score_batches(model, loader, device)
-    exact_layer_accuracy = (absolute_layer_errors == 0).mean()
-    mean_absolute_error = absolute_layer_errors.mean()
-    print(
-        f"Test loss {loss:.4f} | exact-layer accuracy {exact_layer_accuracy:.2%} "
-        f"| MAE {mean_absolute_error:.2f} layers"
-    )
-
-    total_events = len(absolute_layer_errors)
-
-    # Loop over layer tolerances.
-    for tolerance in (0, 1, 2, 3, 4, 5, 10):
-        within_tolerance = absolute_layer_errors <= tolerance
-        matching_events = within_tolerance.sum()
-        matching_fraction = matching_events / total_events
-        print(f"Within {tolerance:2d} layers | {matching_events}/{total_events} | {matching_fraction:.2%}")
+    loss, differences = score_batches(model, loader, device, signed=True)
+    report_results("CNN", loss, differences)
 
 
 if __name__ == "__main__":

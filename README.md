@@ -53,7 +53,7 @@ python kNN/evaluate.py \
 
 Append `--smoke` to the training command for a three-epoch CUDA check. A full run stops after 10 epochs without improvement in validation loss, up to 100 epochs, and saves the best weights.
 
-Evaluation reports exact-layer accuracy, mean absolute error in layers, and cumulative accuracy within several layer tolerances.
+Evaluation reports exact-layer accuracy, mean absolute error in layers, and cumulative accuracy within several layer tolerances. Each evaluation writes the `TH1D` histogram `fhi_layer_difference` (reconstructed minus true layer) to `plots/kNN_fhi_layer_difference.root` or `plots/CNN_fhi_layer_difference.root`.
 
 ## CNN workflow
 
